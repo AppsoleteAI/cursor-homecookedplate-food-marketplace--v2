@@ -81,6 +81,7 @@ export default function CaterSellerScreen() {
       {listings.map((item) => (
         <PricedItemCard
           key={item.id}
+          listingId={item.id}
           image={item.image}
           title={titleCase(item.name)}
           meta={`Minimum ${item.minimumHeadcount} · ${accepting ? 'On the board' : 'Hidden while you are closed'}`}

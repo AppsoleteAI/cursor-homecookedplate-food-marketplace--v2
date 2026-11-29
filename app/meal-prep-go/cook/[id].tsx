@@ -70,6 +70,7 @@ export default function MealPrepCookScreen() {
       {visible.map((item) => (
         <PricedItemCard
           key={item.id}
+          listingId={item.id}
           image={item.image}
           title={titleCase(item.name)}
           meta={`${laneLabel(item.lane)} · ${dietLabel(item.diet)} · ${item.lane === 'addon' ? 'Rides with the week' : `${item.minutes} min`}`}

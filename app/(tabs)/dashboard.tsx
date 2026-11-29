@@ -29,7 +29,9 @@ import { FoodHandlingNotice } from '@/components/FoodHandlingNotice';
 import { DeliveryFeeCard } from '@/components/DeliveryFeeCard';
 import { GetGpsCard } from '@/components/GetGpsCard';
 import { ScrollJumps } from '@/components/ScrollJumps';
+import { CharitableChip } from '@/components/CharitableChip';
 import { FoodImage } from '@/components/FoodImage';
+import { useCharitableListing } from '@/hooks/use-charitable-listings';
 import { GuestLimit } from '@/components/GuestLimit';
 
 const DASHBOARD_RETURN = '/(tabs)/dashboard';
@@ -48,6 +50,7 @@ export default function DashboardScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const { activeOrdersCount, todayEarnings, weekEarnings, totalReviews, orders, refresh, loadError } = useOrders();
   const { user, isAuthenticated } = useAuth();
+  const charitable = useCharitableListing();
   const guestRole = useGuestRole();
 
   // CRITICAL SECURITY: Only call backend procedure if user is platemaker
@@ -237,6 +240,7 @@ export default function DashboardScreen() {
             <View key={meal.id} style={styles.orderCard}>
               <View style={styles.orderDetails}>
                 <Text style={styles.orderName}>{meal.name}</Text>
+                {charitable(meal.id) ? <CharitableChip /> : null}
                 <Text style={styles.orderStatus}>{meal.published ? 'On the menu' : 'Unpublished'}</Text>
               </View>
               {meal.published ? (

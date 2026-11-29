@@ -95,6 +95,7 @@ export default function TruckSellerScreen() {
       {listings.map((item) => (
         <PricedItemCard
           key={item.id}
+          listingId={item.id}
           image={item.image}
           title={titleCase(item.name)}
           meta={ownerActive ? 'On the board' : 'Hidden while the window is closed'}

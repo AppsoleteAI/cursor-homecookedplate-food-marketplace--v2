@@ -43,6 +43,10 @@ export interface FoodReviewClip {
   createdAt: string;
   counts: Record<FoodReviewReaction, number>;
   reactionsByUser: Record<string, FoodReviewReaction[]>;
+  /** Account that posted the clip. The photo is read from that profile, not stored on the clip. */
+  userId?: string;
+  /** Current profile photo from the clip list. The viewer's own clips use the live profile photo. */
+  authorImage?: string;
   /** Social food influencer whose profiles were verified. */
   verifiedInfluencer?: boolean;
   /** False when the length is the 20 second slot, not a measured clip. */
@@ -436,6 +440,29 @@ export function storedMealVideoAddress(url: string, userId: string): boolean {
   } catch {
     return false;
   }
+}
+
+export function storedProfilePhoto(uri?: string | null): string | null {
+  if (!uri || !uri.includes('/storage/v1/object/public/profile-images/')) return null;
+  return uri;
+}
+
+/**
+ * The clip circle uses the poster's current profile photo.
+ * The viewer's own clips use the photo on the signed-in profile, so a new photo shows without posting again.
+ */
+export function clipAuthorPhoto(input: {
+  userId?: string | null;
+  authorImage?: string | null;
+  viewerId?: string | null;
+  viewerPhoto?: string | null;
+}): string | null {
+  if (input.userId && input.viewerId && input.userId === input.viewerId) {
+    return storedProfilePhoto(input.viewerPhoto);
+  }
+  const listed = (input.authorImage || '').trim();
+  if (!listed.startsWith('https://')) return null;
+  return listed;
 }
 
 export function isStoredVideoAddress(uri: string | null | undefined): boolean {

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { CharitableChip } from '@/components/CharitableChip';
 import { FoodImage } from '@/components/FoodImage';
 import { titleCase } from '@/lib/title-case';
 import { GlassPressable, glassSurface } from '@/components/glass-surface';
@@ -12,12 +13,14 @@ import { useAuth } from '@/hooks/auth-context';
 import { HOMEMADE_DISCLAIMER, frameworkForState, regulationDuty, stateName, trackLabel } from '@/lib/cottage-food';
 import { cottageBandLabel, cottageDirectoryRow } from '@/lib/cottage-directory';
 import { useAreaOfferTotal } from '@/hooks/use-area-offer';
+import { useCharitableListing } from '@/hooks/use-charitable-listings';
 
 export default function FarmProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const productId = Array.isArray(id) ? id[0] : id;
   const { listings, addItem } = useFarmBasket();
   const { user } = useAuth();
+  const charitable = useCharitableListing();
   const isMaker = user?.role === 'platemaker' || user?.isAdmin === true;
   const catalog = productId ? getCatalogProduct(productId) : undefined;
   const listing = listings.find((item) => item.id === productId);
@@ -50,6 +53,7 @@ export default function FarmProductScreen() {
     <FarmScreen title={name} subtitle={farm ? farm.name : listing!.farmName || 'Your farm'} testID="farm-product">
       {catalog?.image || listing?.image ? <FoodImage source={{ uri: catalog?.image || listing?.image }} style={styles.hero} /> : null}
       <Text style={styles.price}>${offer.lineTotal(productId || '', price, 1).toFixed(2)} / {unit}</Text>
+      {charitable(productId) ? <CharitableChip /> : null}
       <Text style={styles.track}>{stateCode ? `${trackLabel(track)} · ${stateName(stateCode)}` : trackLabel(track)}</Text>
       {cottageDirectoryRow(stateCode) ? (
         <GlassPressable onPress={() => router.push('/farm-grown-basket/directory' as Href)} testID="product-cottage-directory">

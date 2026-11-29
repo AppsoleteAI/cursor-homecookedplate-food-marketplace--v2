@@ -55,6 +55,7 @@ export default function PlaceScreen() {
       {menu.map((item) => (
         <PricedItemCard
           key={item.id}
+          listingId={item.id}
           image={item.image}
           title={titleCase(item.name)}
           meta={place.openNow ? 'Order now' : 'Shop closed'}

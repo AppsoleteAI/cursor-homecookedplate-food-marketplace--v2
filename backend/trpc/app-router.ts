@@ -37,7 +37,7 @@ import { confirmCombinedCheckoutProcedure, createCombinedCheckoutProcedure, getA
 import { confirmWebCheckoutProcedure } from "./routes/payments/confirm-web-checkout/route";
 import { deletePromotionProcedure, listMyPromotionsProcedure, listPromotionPlatesProcedure, savePromotionProcedure } from "./routes/promotions/route";
 import { deleteAreaOfferProcedure, listMyAreaOffersProcedure, listMyLaneItemsProcedure, offersForListingsProcedure, saveAreaOfferProcedure } from "./routes/area-offers/route";
-import { claimGiftProcedure, listMyGiftsProcedure, listOpenGiftsProcedure, saveGiftProcedure } from "./routes/charitable/route";
+import { claimGiftProcedure, listMyGiftsProcedure, listOpenGiftsProcedure, openGiftListingsProcedure, saveGiftProcedure } from "./routes/charitable/route";
 import { listLaneListingsProcedure, saveLaneListingProcedure } from "./routes/lanes/route";
 import { listClipsProcedure, publishClipLinkProcedure, publishClipProcedure, publishStoredClipProcedure, reportClipProcedure } from "./routes/clips/route";
 import { confirmPaymentProcedure } from "./routes/payments/confirm-payment/route";
@@ -230,6 +230,7 @@ export const appRouter = createTRPCRouter({
   charitable: createTRPCRouter({
     listOpen: listOpenGiftsProcedure,
     listMine: listMyGiftsProcedure,
+    openListings: openGiftListingsProcedure,
     save: saveGiftProcedure,
     claim: claimGiftProcedure,
   }),

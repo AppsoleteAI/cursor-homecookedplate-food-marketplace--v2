@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TextInput } from 'react-native';
+import { CharitableChip } from '@/components/CharitableChip';
 import { FoodImage } from '@/components/FoodImage';
 import { titleCase } from '@/lib/title-case';
 import { GlassPressable, glassSurface } from '@/components/glass-surface';
@@ -11,6 +12,7 @@ import { useFarmBasket } from '@/hooks/farm-basket-store';
 import { trackLabel, type RegulatoryTrack } from '@/lib/cottage-food';
 import { highlightBakedCottage } from '@/lib/baked-cottage';
 import { useAreaOfferTotal } from '@/hooks/use-area-offer';
+import { useCharitableListing } from '@/hooks/use-charitable-listings';
 
 type MarketFilter = 'all' | 'baked' | RegulatoryTrack;
 
@@ -30,6 +32,7 @@ export default function FarmMarketScreen() {
   const [zip, setZip] = useState(initialZip);
   const [filter, setFilter] = useState<MarketFilter>(openBaked ? 'baked' : 'all');
   const { listings } = useFarmBasket();
+  const charitable = useCharitableListing();
   const offer = useAreaOfferTotal('farm', [
     ...FARM_PRODUCTS.map((product) => ({ id: product.id, unitPrice: product.price, quantity: 1 })),
     ...listings.map((listing) => ({ id: listing.id, unitPrice: listing.price, quantity: 1 })),
@@ -95,6 +98,7 @@ export default function FarmMarketScreen() {
               <View style={styles.copy}>
                 <Text style={styles.badge}>Cottage shelf</Text>
                 <Text style={styles.name}>{titleCase(listing.name)}</Text>
+                {charitable(listing.id) ? <CharitableChip /> : null}
                 <Text style={styles.meta}>{listing.farmName} · {trackLabel(listing.track)}</Text>
                 <Text style={styles.price}>${offer.lineTotal(listing.id, listing.price, 1).toFixed(2)} / {listing.unit}</Text>
               </View>
@@ -132,6 +136,7 @@ export default function FarmMarketScreen() {
                 {listing.image ? <FoodImage source={{ uri: listing.image }} style={styles.image} /> : null}
                 <View style={styles.copy}>
                   <Text style={styles.name}>{titleCase(listing.name)}</Text>
+                  {charitable(listing.id) ? <CharitableChip /> : null}
                   <Text style={styles.meta}>{listing.farmName} · {trackLabel(listing.track)}</Text>
                   <Text style={styles.price}>${offer.lineTotal(listing.id, listing.price, 1).toFixed(2)} / {listing.unit}</Text>
                 </View>

@@ -82,6 +82,7 @@ export default function FarmSellerScreen() {
       {listings.map((listing) => (
         <PricedItemCard
           key={listing.id}
+          listingId={listing.id}
           image={listing.image}
           title={titleCase(listing.name)}
           meta={highlightBakedCottage(listing) ? `${trackLabel(listing.track)} · Cottage shelf` : trackLabel(listing.track)}

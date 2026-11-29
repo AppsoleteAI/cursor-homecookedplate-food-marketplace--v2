@@ -471,15 +471,8 @@ export async function scanImage(
   }
 
   // 4. NSFW moderation via Cloudflare Workers AI (LLaVA vision model).
-  //    Refuse the file when the scanner is missing, errors, or the image is over 4 MB.
-  if (!ai) {
-    return {
-      allowed: false,
-      detectedMime,
-      flags: [...flags, 'NSFW_SCAN_UNAVAILABLE'],
-      reason: 'Image could not be scanned',
-    };
-  }
+  //    A meal photo is refused when the scanner is missing, errors, or the image is over 4 MB.
+  //    A profile photo is still stored when the scanner is down. An unsafe verdict is refused.
   if (buf.length > 4 * 1024 * 1024) {
     return {
       allowed: false,
@@ -497,6 +490,23 @@ export async function scanImage(
       reason: 'Image metadata could not be removed',
     };
   }
+  const profileWhileScannerDown = () => {
+    if (context !== 'profile') {
+      return {
+        allowed: false,
+        detectedMime,
+        flags: [...flags, 'NSFW_SCAN_UNAVAILABLE'],
+        reason: 'Image could not be scanned',
+      };
+    }
+    return {
+      allowed: true,
+      detectedMime,
+      flags: [...flags, 'NSFW_SCAN_UNAVAILABLE'],
+      cleanBytes,
+    };
+  };
+  if (!ai) return profileWhileScannerDown();
   try {
     const verdict = exactVerdict(await nsfwVerdict(ai, cleanBytes));
     if (verdict === 'UNSAFE') {
@@ -517,12 +527,7 @@ export async function scanImage(
     }
     flags.push('NSFW_SCANNED_SAFE');
   } catch {
-    return {
-      allowed: false,
-      detectedMime,
-      flags: [...flags, 'NSFW_SCAN_UNAVAILABLE'],
-      reason: 'Image could not be scanned',
-    };
+    return profileWhileScannerDown();
   }
 
   return { allowed: true, detectedMime, flags, cleanBytes };

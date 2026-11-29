@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Text, StyleSheet, View } from 'react-native';
+import { CharitableChip } from '@/components/CharitableChip';
 import { FoodImage } from '@/components/FoodImage';
 import { titleCase } from '@/lib/title-case';
 import { GlassPressable, glassSurface } from '@/components/glass-surface';
@@ -10,11 +11,13 @@ import { getPrepCook, getPrepItem } from '@/constants/meal-prep-go';
 import { useMealPrep } from '@/hooks/meal-prep-store';
 import { dietLabel, laneDetail, laneLabel } from '@/lib/meal-prep-go';
 import { useAreaOfferTotal } from '@/hooks/use-area-offer';
+import { useCharitableListing } from '@/hooks/use-charitable-listings';
 
 export default function MealPrepItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const itemId = typeof id === 'string' ? id : '';
   const { listings, kitchen, items, setQuantity, accepting } = useMealPrep();
+  const charitable = useCharitableListing();
   const catalog = getPrepItem(itemId);
   const listing = listings.find((entry) => entry.id === itemId);
   const item = catalog ?? listing ?? null;
@@ -40,6 +43,7 @@ export default function MealPrepItemScreen() {
     <MealPrepScreen title={titleCase(item.name)} subtitle={`${laneLabel(item.lane)} · ${cookName}`} testID="prep-item">
       {catalog?.image || listing?.image ? <FoodImage source={{ uri: catalog?.image || listing?.image }} style={styles.hero} /> : null}
       <Text style={styles.price}>${offer.lineTotal(itemId, item.price, 1).toFixed(2)}</Text>
+      {charitable(itemId) ? <CharitableChip /> : null}
       <Text style={styles.meta}>{dietLabel(item.diet)} · {item.lane === 'addon' ? 'Rides with the week' : `${item.minutes} minutes`}</Text>
       <Text style={styles.body}>{item.summary}</Text>
       <Text style={styles.body}>{laneDetail(item.lane)}</Text>

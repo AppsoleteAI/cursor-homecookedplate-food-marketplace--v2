@@ -18,7 +18,8 @@ import { screenName } from '@/lib/title-case';
 import { useAuth } from '@/hooks/auth-context';
 import { GuestLimit } from '@/components/GuestLimit';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ProfilePhotoCapture, type CapturedPhoto } from '@/components/ProfilePhotoCapture';
+import { captureProfilePhoto, type CapturedPhoto } from '@/components/ProfilePhotoCapture';
+import { storedProfilePhoto } from '@/lib/food-review-clips';
 import * as WebBrowser from 'expo-web-browser';
 import { trpc } from '@/lib/trpc';
 import { GlassPressable } from '@/components/glass-surface';
@@ -35,8 +36,7 @@ function openFromProfile(pathname: string, params?: Record<string, string>) {
 }
 
 function savedProfilePhoto(uri?: string | null): string | null {
-  if (!uri || !uri.includes('/storage/v1/object/public/profile-images/')) return null;
-  return uri;
+  return storedProfilePhoto(uri);
 }
 
 function tell(message: string) {
@@ -51,7 +51,6 @@ export default function ProfileScreen() {
   const { user, isAuthenticated, logout, updateProfile, setOrderingAsBuyer } = useAuth();
   const accountRole = user?.accountRole ?? user?.role;
   const orderingAsBuyer = user?.orderingAsBuyer === true;
-  const [cameraOpen, setCameraOpen] = useState(false);
   const [savingPhoto, setSavingPhoto] = useState(false);
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const uploadPhoto = trpc.media.uploadProfile.useMutation();
@@ -243,7 +242,6 @@ export default function ProfileScreen() {
   const photo = localPreview || savedProfilePhoto(user?.profileImage);
 
   const saveCameraPhoto = async (captured: CapturedPhoto | null) => {
-    setCameraOpen(false);
     if (!captured) return;
     setLocalPreview(`data:${captured.mimeType};base64,${captured.base64}`);
     setSavingPhoto(true);
@@ -253,13 +251,23 @@ export default function ProfileScreen() {
         mimeType: captured.mimeType,
       });
       await updateProfile({ profileImage: uploaded.uri });
+      setLocalPreview(null);
       await utils.auth.me.invalidate();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'That photo was not accepted. Take a new one with the camera.';
+      setLocalPreview(null);
+      const message = error instanceof Error ? error.message : 'That photo was not accepted.';
       tell(message);
     } finally {
       setSavingPhoto(false);
     }
+  };
+
+  const chooseProfilePhoto = () => {
+    Alert.alert('Profile photo', 'Choose an option', [
+      { text: 'Take Photo', onPress: () => { captureProfilePhoto('camera').then(saveCameraPhoto).catch(() => tell('The camera did not open.')); } },
+      { text: 'Choose from Library', onPress: () => { captureProfilePhoto('library').then(saveCameraPhoto).catch(() => tell('The photo library did not open.')); } },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   };
 
   if (!isAuthenticated) {
@@ -281,9 +289,9 @@ export default function ProfileScreen() {
             <GlassPressable
               testID="profile-camera"
               style={styles.cameraButton}
-              onPress={() => setCameraOpen(true)}
+              onPress={chooseProfilePhoto}
               disabled={savingPhoto}
-              accessibilityLabel="Take a profile photo with the camera"
+              accessibilityLabel="Choose a profile photo"
             >
               <Ionicons name="camera" size={18} color={Colors.white} />
             </GlassPressable>
@@ -356,7 +364,6 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {cameraOpen ? <ProfilePhotoCapture onDone={saveCameraPhoto} /> : null}
 
         {accountRole === 'platemaker' ? <GetGpsCard /> : null}
 

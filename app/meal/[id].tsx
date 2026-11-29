@@ -37,6 +37,8 @@ import { captureException } from '@/lib/sentry';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { SkeletonMealDetail } from '@/components/SkeletonMealDetail';
 import { BackCircle } from '@/components/BackCircle';
+import { CharitableChip } from '@/components/CharitableChip';
+import { useCharitableListing } from '@/hooks/use-charitable-listings';
 import { useLeaveScreen } from '@/hooks/use-leave-screen';
 
 const { width } = Dimensions.get('window');
@@ -47,6 +49,7 @@ export default function MealDetailScreen() {
   const { addToCart } = useCart();
   const { isFavorite, toggleFavorite } = useFavorites();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const charitable = useCharitableListing();
   const mealQuery = trpc.meals.get.useQuery(
     { id: mealId, metroArea: user?.metroArea || undefined },
     { enabled: mealId.length > 0 }
@@ -284,6 +287,7 @@ export default function MealDetailScreen() {
           <View style={styles.header}>
             <View style={styles.titleSection}>
               <Text style={styles.name}>{titleCase(meal.name)}</Text>
+              {!isSample && charitable(meal.id) ? <CharitableChip /> : null}
               <Text style={styles.plateMaker}>{meal.plateMakerName}</Text>
               {cookPhoto ? (
                 <View style={styles.cookPhotoRow}>

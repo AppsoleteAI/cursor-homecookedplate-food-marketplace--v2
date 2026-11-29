@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { CharitableChip } from '@/components/CharitableChip';
 import { FoodImage } from '@/components/FoodImage';
 import { titleCase } from '@/lib/title-case';
 import { GlassPressable, glassSurface } from '@/components/glass-surface';
@@ -9,11 +10,13 @@ import { Colors } from '@/constants/colors';
 import { getPlace, getSitItem } from '@/constants/sit-down-delicious';
 import { useSitDown } from '@/hooks/sit-down-store';
 import { useAreaOfferTotal } from '@/hooks/use-area-offer';
+import { useCharitableListing } from '@/hooks/use-charitable-listings';
 
 export default function SitItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const itemId = Array.isArray(id) ? id[0] : id;
   const { listings, ownerOpen, license, addItem } = useSitDown();
+  const charitable = useCharitableListing();
   const catalog = itemId ? getSitItem(itemId) : undefined;
   const listing = listings.find((item) => item.id === itemId);
   const [quantity, setQuantity] = useState(1);
@@ -43,6 +46,7 @@ export default function SitItemScreen() {
     <SitDownScreen title={name} subtitle={placeName} testID="sit-item">
       {catalog?.image || listing?.image ? <FoodImage source={{ uri: catalog?.image || listing?.image }} style={styles.hero} /> : null}
       <Text style={styles.price}>${offer.lineTotal(itemId || '', price, 1).toFixed(2)}</Text>
+      {charitable(itemId) ? <CharitableChip /> : null}
       <Text style={[styles.status, open ? styles.open : styles.closed]}>{open ? 'Open for a table or takeout' : 'Shop is closed'}</Text>
       <Text style={styles.body}>{summary}</Text>
       {place ? (

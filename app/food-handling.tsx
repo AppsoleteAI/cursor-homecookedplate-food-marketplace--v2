@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,8 +20,14 @@ function openSource(url: string) {
   });
 }
 
+function sourceInset(width: number, inset: number) {
+  if (width <= 0) return inset;
+  return (inset + width * 0.05) / 1.1;
+}
+
 export default function FoodHandlingScreen() {
   const leave = useLeaveScreen('/(tabs)/profile');
+  const [sourceWidth, setSourceWidth] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   const scrollToTop = () => scrollRef.current?.scrollTo({ y: 0, animated: true });
   const scrollToBottom = () => scrollRef.current?.scrollToEnd({ animated: true });
@@ -74,8 +80,17 @@ export default function FoodHandlingScreen() {
             {FOOD_HANDLING_SOURCES.map((source) => (
               <GlassPressable
                 key={source.url}
-                style={styles.source}
-                stableWords
+                style={[
+                  styles.source,
+                  {
+                    paddingLeft: sourceInset(sourceWidth, 22),
+                    paddingRight: sourceInset(sourceWidth, 12),
+                  },
+                ]}
+                onLayout={(event) => {
+                  const next = event.nativeEvent.layout.width;
+                  setSourceWidth((current) => (current === next ? current : next));
+                }}
                 onPress={() => openSource(source.url)}
                 accessibilityRole="link"
                 testID="food-handling-source"
@@ -166,7 +181,6 @@ const styles = StyleSheet.create({
     borderColor: '#E0D3BE',
     borderRadius: 12,
     padding: 12,
-    paddingLeft: 22,
     marginTop: 10,
   },
   sourceName: { color: AuthColors.ink, fontWeight: '700' },

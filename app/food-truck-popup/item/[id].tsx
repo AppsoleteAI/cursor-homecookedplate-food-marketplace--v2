@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { CharitableChip } from '@/components/CharitableChip';
 import { FoodImage } from '@/components/FoodImage';
 import { titleCase } from '@/lib/title-case';
 import { GlassPressable, glassSurface } from '@/components/glass-surface';
@@ -9,11 +10,13 @@ import { Colors } from '@/constants/colors';
 import { getMenuItem, getTruck } from '@/constants/food-truck-popup';
 import { useFoodTruck } from '@/hooks/food-truck-store';
 import { useAreaOfferTotal } from '@/hooks/use-area-offer';
+import { useCharitableListing } from '@/hooks/use-charitable-listings';
 
 export default function TruckItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const itemId = Array.isArray(id) ? id[0] : id;
   const { listings, ownerActive, permit, addItem } = useFoodTruck();
+  const charitable = useCharitableListing();
   const catalog = itemId ? getMenuItem(itemId) : undefined;
   const listing = listings.find((item) => item.id === itemId);
   const [quantity, setQuantity] = useState(1);
@@ -43,6 +46,7 @@ export default function TruckItemScreen() {
     <FoodTruckScreen title={name} subtitle={truckName} testID="truck-item">
       {catalog?.image || listing?.image ? <FoodImage source={{ uri: catalog?.image || listing?.image }} style={styles.hero} /> : null}
       <Text style={styles.price}>${offer.lineTotal(itemId || '', price, 1).toFixed(2)}</Text>
+      {charitable(itemId) ? <CharitableChip /> : null}
       <Text style={[styles.status, open ? styles.open : styles.closed]}>{open ? 'Window open for order-ahead' : 'Window closed'}</Text>
       <Text style={styles.body}>{summary}</Text>
       {truck ? (

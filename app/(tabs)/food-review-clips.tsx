@@ -6,6 +6,7 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  Image,
   Text,
   View,
   ViewProps,
@@ -33,6 +34,7 @@ import {
   FOOD_REVIEW_REACTIONS,
   FOOD_REVIEW_REACTION_EMOJI_SIZE,
   exceedsFoodReviewClipLimit,
+  clipAuthorPhoto,
   foodReviewClipMeta,
   foodReviewDurationSeconds,
   foodReviewLinkClip,
@@ -281,6 +283,7 @@ export default function FoodReviewClips() {
       });
       const clip: FoodReviewClip = {
         ...saved,
+        userId: saved.userId || user?.id,
         role: saved.role === 'platetaker' ? 'platetaker' : 'platemaker',
       };
       setClips((prev) => sharedClipTimeline([clip, ...(sharedClips.data || [])], prev));
@@ -289,7 +292,7 @@ export default function FoodReviewClips() {
     } catch (error) {
       Alert.alert('Clip', error instanceof Error ? error.message : 'The clip could not be posted.');
     }
-  }, [mealName, publishClip, refetchClips, sharedClips.data]);
+  }, [mealName, publishClip, refetchClips, sharedClips.data, user?.id]);
 
   const toggleBookmark = useCallback((clipId: string) => {
     setBookmarkIds((prev) => {
@@ -314,6 +317,7 @@ export default function FoodReviewClips() {
     }
     const localClip: FoodReviewClip = {
       id: `clip-${Date.now()}`,
+      userId: user?.id,
       mealName: mealName.trim() || 'Food review',
       author: username,
       role,
@@ -332,6 +336,7 @@ export default function FoodReviewClips() {
       });
       const clip: FoodReviewClip = {
         ...saved,
+        userId: saved.userId || user?.id,
         role: saved.role === 'platetaker' ? 'platetaker' : 'platemaker',
         durationMeasured: false,
       };
@@ -343,7 +348,7 @@ export default function FoodReviewClips() {
     setMealName('');
     setClipLink('');
     setShowBookmarks(false);
-  }, [canPostClip, clipLink, mealName, publishClipLink, refetchClips, role, sharedClips.data, username]);
+  }, [canPostClip, clipLink, mealName, publishClipLink, refetchClips, role, sharedClips.data, user?.id, username]);
 
   const hideClip = useCallback((clipId: string) => {
     setMenuClipId(null);
@@ -559,11 +564,21 @@ export default function FoodReviewClips() {
             const saved = bookmarkIds.includes(clip.id);
             const source = socialClipEmbed(clip.videoUri).source;
             const openLabel = source === 'file' ? 'Open clip' : `Open on ${socialClipSourceLabel(source)}`;
+            const authorPhoto = clipAuthorPhoto({
+              userId: clip.userId,
+              authorImage: clip.authorImage,
+              viewerId: user?.id,
+              viewerPhoto: user?.profileImage,
+            });
             return (
               <View key={clip.id} style={styles.post} testID={`clip-${clip.id}`}>
                 <View style={styles.authorRow}>
                   <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>{clip.author.slice(0, 1).toUpperCase()}</Text>
+                    {authorPhoto ? (
+                      <Image source={{ uri: authorPhoto }} style={styles.avatarImage} accessibilityLabel={`${clip.author} profile photo`} />
+                    ) : (
+                      <Text style={styles.avatarText}>{clip.author.slice(0, 1).toUpperCase()}</Text>
+                    )}
                   </View>
                   <View style={styles.authorCopy}>
                     <Text
@@ -782,6 +797,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  avatarImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
   avatar: {
     width: 40,
     height: 40,
@@ -789,6 +809,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.gray[900],
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   avatarText: {
     color: Colors.white,

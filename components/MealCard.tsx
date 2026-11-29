@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { titleCase } from '@/lib/title-case';
 import {
   View,
@@ -12,13 +12,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Star, Clock, Tag, Percent, Gift } from 'lucide-react-native';
 import { Meal } from '@/types';
 import { chargedPlateBase, offerIsCurrent } from '@/backend/lib/fees';
+import { CharitableChip } from '@/components/CharitableChip';
 import { Colors, monoGradients } from '@/constants/colors';
+import { useCharitableListing } from '@/hooks/use-charitable-listings';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 interface MealCardProps {
   meal: Meal;
   onPress?: () => void;
   sizeVariant?: 'grid' | 'featured';
+}
+
+function cardInset(width: number, inset: number) {
+  if (width <= 0) return inset;
+  return (inset + width * 0.05) / 1.1;
 }
 
 export const MealCard: React.FC<MealCardProps> = ({ meal, onPress, sizeVariant = 'grid' }) => {
@@ -67,9 +74,12 @@ export const MealCard: React.FC<MealCardProps> = ({ meal, onPress, sizeVariant =
 
   const listPrice = meal.price;
   const salePrice = chargedPlateBase(listPrice, 1, meal.promotionalOffer);
+  const charitable = useCharitableListing();
   const isPromoActive = Boolean(meal.promotionalOffer && offerIsCurrent(meal.promotionalOffer));
 
   const PromoIcon = getPromoIcon();
+  const [cardWidth, setCardWidth] = useState(0);
+  const inset = cardInset(cardWidth, 22);
 
   return (
     <GlassPressable
@@ -77,6 +87,10 @@ export const MealCard: React.FC<MealCardProps> = ({ meal, onPress, sizeVariant =
         styles.container,
         sizeVariant === 'featured' ? styles.containerFeatured : styles.containerGrid,
       ]}
+      onLayout={(event) => {
+        const next = event.nativeEvent.layout.width;
+        setCardWidth((current) => (current === next ? current : next));
+      }}
       onPress={handlePress}
       testID={`meal-card-${meal.id}`}
     >
@@ -89,21 +103,21 @@ export const MealCard: React.FC<MealCardProps> = ({ meal, onPress, sizeVariant =
         </View>
       )}
       {meal.isSample && (
-        <GlassBadge style={styles.featuredBadge}>
+        <GlassBadge style={[styles.featuredBadge, { left: inset }]}>
           <Text style={styles.featuredText}>Sample</Text>
         </GlassBadge>
       )}
       {meal.featured && !meal.isSample && (
-        <GlassBadge style={styles.featuredBadge}>
+        <GlassBadge style={[styles.featuredBadge, { left: inset }]}>
           <Text style={styles.featuredText}>Featured</Text>
         </GlassBadge>
       )}
       {!meal.featured && !meal.isSample && meal.rating >= 4.5 && (meal.reviewCount || 0) >= 3 && (
-        <GlassBadge style={styles.featuredBadge}>
+        <GlassBadge style={[styles.featuredBadge, { left: inset }]}>
           <Text style={styles.featuredText}>Popular</Text>
         </GlassBadge>
       )}
-      <GlassBadge style={[styles.timeBadge, sizeVariant === 'featured' ? styles.timeBadgeFeatured : styles.timeBadgeGrid]}>
+      <GlassBadge style={[styles.timeBadge, sizeVariant === 'featured' ? styles.timeBadgeFeatured : styles.timeBadgeGrid, { left: inset }]}>
         <Clock size={12} color={Colors.gray[900]} />
         <Text style={styles.timeBadgeText}>{meal.preparationTime} min</Text>
       </GlassBadge>
@@ -113,13 +127,14 @@ export const MealCard: React.FC<MealCardProps> = ({ meal, onPress, sizeVariant =
           <Text style={styles.promoText}>{getPromoText()}</Text>
         </GlassBadge>
       )}
-      <View style={styles.content}>
+      <View style={[styles.content, { paddingLeft: inset }]}>
         <Text style={styles.name} numberOfLines={1}>
           {titleCase(meal.name)}
         </Text>
         <Text style={styles.plateMaker} numberOfLines={1}>
           {meal.plateMakerName}
         </Text>
+        {!meal.isSample && charitable(meal.id) ? <CharitableChip /> : null}
         {meal.canOrder === false ? (
           <Text style={styles.lookOnly}>Look only until you are within 20 miles</Text>
         ) : null}

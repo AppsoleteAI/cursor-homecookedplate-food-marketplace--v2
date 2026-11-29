@@ -98,8 +98,10 @@ describe('discussed updates', () => {
       expect(login).toContain('styles.header');
       expect(login).toContain('gap: 10');
       expect(login).toMatch(/fromLanding \? \([\s\S]*login-not-a-member/);
-      expect(read('app/food-handling.tsx')).toContain('stableWords');
-      expect(read('app/food-handling.tsx')).toContain('paddingLeft: 22');
+      const food = read('app/food-handling.tsx');
+      expect(food).not.toContain('stableWords');
+      expect(food).toContain('width * 0.05');
+      expect(food).toContain('/ 1.1');
       expect(read('components/glass-surface.tsx')).toContain('stableWords');
       expect(read('lib/web-icon-font.web.ts')).toContain('timeout exceeded');
       expect(read('index.js')).toContain('./lib/web-icon-font');

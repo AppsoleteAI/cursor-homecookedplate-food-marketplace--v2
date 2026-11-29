@@ -1,8 +1,10 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { CharitableChip } from '@/components/CharitableChip';
 import { FoodImage } from '@/components/FoodImage';
 import { GlassPressable, glassSurface } from '@/components/glass-surface';
 import { Colors } from '@/constants/colors';
+import { useCharitableListing } from '@/hooks/use-charitable-listings';
 
 type PricedItemCardProps = {
   image?: string;
@@ -10,6 +12,7 @@ type PricedItemCardProps = {
   meta?: string;
   price: string;
   priceColor?: string;
+  listingId?: string;
   onPress?: () => void;
   testID?: string;
 };
@@ -20,15 +23,18 @@ export function PricedItemCard({
   meta,
   price,
   priceColor = '#166534',
+  listingId,
   onPress,
   testID,
 }: PricedItemCardProps) {
+  const charitable = useCharitableListing();
   const body = (
     <>
       {image ? <FoodImage source={{ uri: image }} style={styles.image} /> : null}
       <View style={styles.copy}>
         <Text style={styles.name}>{title}</Text>
         {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+        {charitable(listingId) ? <CharitableChip /> : null}
         <Text style={[styles.price, { color: priceColor }]}>{price}</Text>
       </View>
     </>

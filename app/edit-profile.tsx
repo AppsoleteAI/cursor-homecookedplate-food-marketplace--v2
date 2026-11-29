@@ -12,11 +12,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import { Colors } from '@/constants/colors';
 import { useAuth } from '@/hooks/auth-context';
 import { GlassPressable } from '@/components/glass-surface';
 import { ScreenBack } from '@/components/BackCircle';
+import { captureProfilePhoto } from '@/components/ProfilePhotoCapture';
+import { storedProfilePhoto } from '@/lib/food-review-clips';
+import { trpc } from '@/lib/trpc';
 
 export default function EditProfileScreen() {
   const { user, updateProfile } = useAuth();
@@ -27,8 +29,10 @@ export default function EditProfileScreen() {
   const [email, setEmail] = useState<string>(user?.email || '');
   const [phone, setPhone] = useState<string>(user?.phone ?? '');
   const [bio, setBio] = useState<string>(user?.bio ?? '');
-  const [profileImage, setProfileImage] = useState<string>(user?.profileImage ?? 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400');
+  const [profileImage, setProfileImage] = useState<string>(storedProfilePhoto(user?.profileImage) || '');
+  const [preview, setPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
+  const uploadPhoto = trpc.media.uploadProfile.useMutation();
 
   useEffect(() => {
     const saved = user?.businessName?.trim();
@@ -36,73 +40,29 @@ export default function EditProfileScreen() {
     setBusinessName(saved);
   }, [user?.businessName]);
 
-  const handlePickImage = async () => {
+  const storePhoto = async (source: 'camera' | 'library') => {
     try {
-      const libPerm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (libPerm.status !== 'granted') {
-        const msg = 'Permission to access photos was denied';
-        if (Platform.OS === 'web') {
-          window.alert(msg);
-        } else {
-          Alert.alert('Permission required', msg);
-        }
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.9, allowsEditing: true, aspect: [1, 1] });
-      if (!result.canceled && result.assets && result.assets[0]?.uri) {
-        setProfileImage(result.assets[0].uri);
-      }
-    } catch (e) {
-      console.error('[EditProfile] pick image error', e);
-      const msg = 'Failed to pick image. Please try again.';
-      if (Platform.OS === 'web') {
-        window.alert(msg);
-      } else {
-        Alert.alert('Error', msg);
-      }
-    }
-  };
-
-  const handleTakePhoto = async () => {
-    try {
-      const camPerm = await ImagePicker.requestCameraPermissionsAsync();
-      if (camPerm.status !== 'granted') {
-        const msg = 'Permission to use camera was denied';
-        if (Platform.OS === 'web') {
-          window.alert(msg);
-        } else {
-          Alert.alert('Permission required', msg);
-        }
-        return;
-      }
-      const result = await ImagePicker.launchCameraAsync({ quality: 0.9, allowsEditing: true, aspect: [1, 1] });
-      if (!result.canceled && result.assets && result.assets[0]?.uri) {
-        setProfileImage(result.assets[0].uri);
-      }
-    } catch (e) {
-      console.error('[EditProfile] take photo error', e);
-      const msg = 'Failed to take photo. Please try again.';
-      if (Platform.OS === 'web') {
-        window.alert(msg);
-      } else {
-        Alert.alert('Error', msg);
-      }
+      const captured = await captureProfilePhoto(source);
+      if (!captured) return;
+      setPreview(`data:${captured.mimeType};base64,${captured.base64}`);
+      const uploaded = await uploadPhoto.mutateAsync({
+        base64Data: captured.base64,
+        mimeType: captured.mimeType,
+      });
+      setProfileImage(uploaded.uri);
+      setPreview(null);
+    } catch (error) {
+      setPreview(null);
+      const message = error instanceof Error ? error.message : 'That photo was not accepted.';
+      if (Platform.OS === 'web') window.alert(message);
+      else Alert.alert('Profile photo', message);
     }
   };
 
   const handleCameraPress = () => {
-    if (Platform.OS === 'web') {
-      const useCamera = typeof window !== 'undefined' ? window.confirm('Use camera? Press Cancel to pick from library.') : false;
-      if (useCamera) {
-        handleTakePhoto();
-      } else {
-        handlePickImage();
-      }
-      return;
-    }
     Alert.alert('Profile Photo', 'Choose an option', [
-      { text: 'Take Photo', onPress: () => handleTakePhoto() },
-      { text: 'Choose from Library', onPress: () => handlePickImage() },
+      { text: 'Take Photo', onPress: () => { storePhoto('camera').catch(() => undefined); } },
+      { text: 'Choose from Library', onPress: () => { storePhoto('library').catch(() => undefined); } },
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
@@ -110,12 +70,13 @@ export default function EditProfileScreen() {
   const handleSave = async () => {
     try {
       setSaving(true);
+      const stored = storedProfilePhoto(profileImage);
       await updateProfile({
         username,
         email,
         phone,
         bio,
-        profileImage,
+        ...(stored ? { profileImage: stored } : {}),
         ...(isCook ? { businessName } : {}),
       });
       const msg = 'Profile updated successfully!';
@@ -126,7 +87,7 @@ export default function EditProfileScreen() {
       }
     } catch (e) {
       console.error('[EditProfile] save error', e);
-      const msg = 'Failed to save changes. Please try again.';
+      const msg = e instanceof Error && e.message ? e.message : 'Failed to save changes. Please try again.';
       if (Platform.OS === 'web') {
         window.alert(msg);
       } else {
@@ -149,10 +110,16 @@ export default function EditProfileScreen() {
         <View style={styles.content}>
           <ScreenBack fallback="/(tabs)/profile" testID="edit-profile-back" />
           <View style={styles.avatarContainer}>
-            <Image
-              source={{ uri: profileImage }}
-              style={styles.avatar}
-            />
+            {preview || storedProfilePhoto(profileImage) ? (
+              <Image
+                source={{ uri: preview || storedProfilePhoto(profileImage) || '' }}
+                style={styles.avatar}
+              />
+            ) : (
+              <View style={[styles.avatar, styles.avatarFallback]}>
+                <Ionicons name="person" size={42} color={Colors.gray[500]} />
+              </View>
+            )}
             <GlassPressable testID="camera-button" style={styles.cameraButton} onPress={handleCameraPress}>
               <Ionicons name="camera" size={20} color={Colors.white} />
             </GlassPressable>
@@ -259,6 +226,11 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
+  },
+  avatarFallback: {
+    backgroundColor: Colors.gray[200],
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cameraButton: {
     position: 'absolute',

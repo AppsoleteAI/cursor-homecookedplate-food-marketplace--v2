@@ -45,6 +45,37 @@ function tell(message: string) {
   Alert.alert('Profile photo', message);
 }
 
+/** Camera or library bytes for the same profile upload. */
+export async function captureProfilePhoto(source: 'camera' | 'library'): Promise<CapturedPhoto | null> {
+  const permission = source === 'library'
+    ? await ImagePicker.requestMediaLibraryPermissionsAsync()
+    : await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) {
+    tell(source === 'library' ? 'Photo library access is required.' : 'Camera access is required.');
+    return null;
+  }
+  const result = source === 'library'
+    ? await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.5,
+      allowsEditing: true,
+      aspect: [1, 1],
+      base64: true,
+    })
+    : await ImagePicker.launchCameraAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.5,
+      allowsEditing: true,
+      aspect: [1, 1],
+      base64: true,
+      cameraType: 'front' as ImagePicker.CameraType,
+    });
+  const asset = result.canceled ? null : result.assets?.[0];
+  if (!asset?.base64) return null;
+  const mimeType = asset.mimeType && asset.mimeType.startsWith('image/') ? asset.mimeType : 'image/jpeg';
+  return cameraJpeg(asset.base64, mimeType);
+}
+
 export function ProfilePhotoCapture({ onDone }: { onDone: (photo: CapturedPhoto | null) => void }) {
   const finished = useRef(false);
   const onDoneRef = useRef(onDone);

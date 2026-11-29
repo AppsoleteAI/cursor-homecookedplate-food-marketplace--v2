@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { protectedProcedure } from '../../create-context';
+import { protectedProcedure, publicProcedure } from '../../create-context';
 import { producedCost } from '../../../lib/fees';
 import { GIFT_AREAS, RECIPIENTS } from '../../../lib/gift-areas';
 import { nearbyCookIds } from '../../../lib/kitchen-pin';
 import { mealVisibleInMetro } from '../../../lib/metro-menu';
+import { isSampleGiftId, visibleSamplesForCounts, type SampleGift } from '../../../lib/sample-gifts';
 import { auditTextField } from '../../../lib/text-audit';
 
 const giftInput = z.object({
@@ -15,11 +16,17 @@ const giftInput = z.object({
   producedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   ingredientCost: z.number().min(0).max(10000),
   packagingCost: z.number().min(0).max(10000),
+  listingId: z.string().min(1).max(80).optional(),
 });
 
 function missingTable(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
   return error.code === 'PGRST205' || error.code === '42P01' || /charitable_gifts/i.test(error.message ?? '') || /schema cache/i.test(error.message ?? '');
+}
+
+function missingListingColumn(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === '42703' || /listing_id/i.test(error.message ?? '');
 }
 
 type GiftRow = {
@@ -34,6 +41,7 @@ type GiftRow = {
   ingredient_cost: number;
   packaging_cost: number;
   created_at: string;
+  listing_id?: string | null;
 };
 
 function present(row: GiftRow, viewerId: string, cookName: string) {
@@ -55,7 +63,44 @@ function present(row: GiftRow, viewerId: string, cookName: string) {
     ingredientCost: own ? Number(row.ingredient_cost) : null,
     packagingCost: own ? Number(row.packaging_cost) : null,
     producedCost: cost,
+    listingId: typeof row.listing_id === 'string' && row.listing_id.length > 0 ? row.listing_id : null,
+    isSample: false as const,
   };
+}
+
+function presentSample(sample: SampleGift) {
+  return {
+    id: sample.id,
+    cookId: '',
+    cookName: 'Sample',
+    area: sample.area,
+    itemName: sample.itemName,
+    quantity: 1,
+    quantityClaimed: 0,
+    remaining: 1,
+    recipient: sample.recipient,
+    producedOn: '',
+    createdAt: '',
+    ingredientCost: null,
+    packagingCost: null,
+    producedCost: null,
+    listingId: null,
+    isSample: true as const,
+  };
+}
+
+async function realGiftCounts(admin: { from: (table: string) => any }, metro: string) {
+  const counts = new Map<string, number>();
+  if (!metro || metro === 'Remote/Other') return counts;
+  const cooks = await admin.from('profiles').select('id').eq('metro_area', metro);
+  if (cooks.error || !cooks.data?.length) return counts;
+  const ids = (cooks.data as { id: string }[]).map((row) => row.id);
+  const gifts = await admin.from('charitable_gifts').select('area').in('cook_id', ids);
+  if (gifts.error) return counts;
+  for (const row of (gifts.data || []) as { area: string }[]) {
+    counts.set(row.area, (counts.get(row.area) ?? 0) + 1);
+  }
+  return counts;
 }
 
 async function cookNames(admin: { from: (table: string) => any }, ids: string[]) {
@@ -72,9 +117,14 @@ async function cookNames(admin: { from: (table: string) => any }, ids: string[])
 
 export const listOpenGiftsProcedure = protectedProcedure.query(async ({ ctx }) => {
   const viewer = await ctx.supabaseAdmin.from('profiles').select('metro_area').eq('id', ctx.userId).maybeSingle();
-  const metro = typeof viewer.data?.metro_area === 'string' ? viewer.data.metro_area : '';
+  const metro = typeof viewer.data?.metro_area === 'string' ? viewer.data.metro_area.trim() : '';
   const nearby = await nearbyCookIds(ctx.supabaseAdmin, ctx.userId);
-  if (nearby.available && nearby.ids.length === 0) return [];
+  const circleEmpty = nearby.available && nearby.ids.length === 0;
+  const keepSamples = !metro || metro === 'Remote/Other' || circleEmpty;
+  const counts = keepSamples ? new Map<string, number>() : await realGiftCounts(ctx.supabaseAdmin, metro);
+  const samples = visibleSamplesForCounts(counts).map(presentSample);
+  if (circleEmpty) return samples;
+
   let giftQuery = ctx.supabaseAdmin
     .from('charitable_gifts')
     .select('*')
@@ -83,18 +133,35 @@ export const listOpenGiftsProcedure = protectedProcedure.query(async ({ ctx }) =
   if (nearby.available) giftQuery = giftQuery.in('cook_id', nearby.ids);
   const { data, error } = await giftQuery;
   if (error) {
-    if (missingTable(error)) return [];
+    if (missingTable(error)) return samples;
     throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Gifts could not be loaded.' });
   }
   const rows = (data || []) as GiftRow[];
   const names = await cookNames(ctx.supabaseAdmin, rows.map((row) => row.cook_id));
-  return rows.flatMap((row) => {
+  const real = rows.flatMap((row) => {
     const cook = names.get(row.cook_id);
     if (!nearby.available && !mealVisibleInMetro(cook?.metro, metro || undefined)) return [];
     const gift = present(row, ctx.userId, cook?.name || 'Cook');
     if (gift.remaining < 1) return [];
     return [gift];
   });
+  return [...real, ...samples];
+});
+
+export const openGiftListingsProcedure = publicProcedure.query(async ({ ctx }) => {
+  const { data, error } = await ctx.supabaseAdmin
+    .from('charitable_gifts')
+    .select('listing_id, quantity, quantity_claimed')
+    .limit(500);
+  if (error) return [] as string[];
+  const ids = new Set<string>();
+  for (const row of (data || []) as { listing_id?: string | null; quantity?: number; quantity_claimed?: number }[]) {
+    const id = typeof row.listing_id === 'string' ? row.listing_id : '';
+    if (!id) continue;
+    if (Number(row.quantity) - Number(row.quantity_claimed) < 1) continue;
+    ids.add(id);
+  }
+  return [...ids];
 });
 
 export const listMyGiftsProcedure = protectedProcedure.query(async ({ ctx }) => {
@@ -128,21 +195,24 @@ export const saveGiftProcedure = protectedProcedure
       throw new TRPCError({ code: 'BAD_REQUEST', message: 'The date has to be today or earlier.' });
     }
     const cost = producedCost(input.ingredientCost, input.packagingCost);
-    const { data, error } = await ctx.supabaseAdmin
-      .from('charitable_gifts')
-      .insert({
-        cook_id: ctx.userId,
-        area: input.area,
-        item_name: item.value,
-        quantity: input.quantity,
-        quantity_claimed: 0,
-        recipient: input.recipient,
-        produced_on: input.producedOn,
-        ingredient_cost: input.ingredientCost,
-        packaging_cost: input.packagingCost,
-      })
-      .select('*')
-      .single();
+    const row: Record<string, unknown> = {
+      cook_id: ctx.userId,
+      area: input.area,
+      item_name: item.value,
+      quantity: input.quantity,
+      quantity_claimed: 0,
+      recipient: input.recipient,
+      produced_on: input.producedOn,
+      ingredient_cost: input.ingredientCost,
+      packaging_cost: input.packagingCost,
+    };
+    if (input.listingId) row.listing_id = input.listingId;
+    let savedRow = await ctx.supabaseAdmin.from('charitable_gifts').insert(row).select('*').single();
+    if (savedRow.error && input.listingId && missingListingColumn(savedRow.error)) {
+      delete row.listing_id;
+      savedRow = await ctx.supabaseAdmin.from('charitable_gifts').insert(row).select('*').single();
+    }
+    const { data, error } = savedRow;
     if (error || !data) {
       if (missingTable(error)) {
         throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'The gift register is not on this kitchen yet.' });
@@ -155,10 +225,13 @@ export const saveGiftProcedure = protectedProcedure
 
 export const claimGiftProcedure = protectedProcedure
   .input(z.object({
-    giftId: z.string().uuid(),
+    giftId: z.string().min(1).max(80),
     quantity: z.number().int().positive().max(500),
   }))
   .mutation(async ({ input, ctx }) => {
+    if (isSampleGiftId(input.giftId)) {
+      throw new TRPCError({ code: 'BAD_REQUEST', message: 'A sample portion cannot be taken.' });
+    }
     const profile = await ctx.supabaseAdmin.from('profiles').select('role').eq('id', ctx.userId).maybeSingle();
     if (profile.data?.role !== 'platetaker') {
       throw new TRPCError({ code: 'FORBIDDEN', message: 'A PlateTaker claims a portion. No card is charged.' });

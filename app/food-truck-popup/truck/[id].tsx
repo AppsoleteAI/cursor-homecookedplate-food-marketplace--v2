@@ -55,6 +55,7 @@ export default function TruckProfileScreen() {
       {menu.map((item) => (
         <PricedItemCard
           key={item.id}
+          listingId={item.id}
           image={item.image}
           title={titleCase(item.name)}
           meta={truck.active ? 'Order ahead' : 'Window closed'}

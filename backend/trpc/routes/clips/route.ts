@@ -7,6 +7,7 @@ import { buyerPremiumCovers, platemakerMayEnter } from '../../../lib/trial-acces
 import { foodReviewLinkClip, storedMealVideoAddress } from '@/lib/food-review-clips';
 import { auditTextField } from '../../../lib/text-audit';
 import { missingColumn, notifyModerators } from '../../../lib/content-moderation';
+import { loadPublicProfiles } from '../../../lib/public-profiles';
 
 async function membershipProfile(admin: { from: (table: string) => any }, userId: string) {
   const withDates = 'username, role, membership_tier, trial_ends_at, stripe_subscription_id, apple_original_transaction_id, apple_expires_at, apple_revoked_at, google_purchase_token, google_expires_at';
@@ -46,8 +47,9 @@ export const listClipsProcedure = publicProcedure
     console.error('[Clips] List failed:', error.message);
     return [];
   }
-  return (data || []).flatMap((row: {
+  const rows = (data || []) as {
     id: string;
+    user_id: string;
     meal_name: string;
     author: string;
     role: 'platemaker' | 'platetaker';
@@ -56,20 +58,24 @@ export const listClipsProcedure = publicProcedure
     duration_seconds: number;
     created_at: string;
     hidden?: boolean;
-  }) => {
+  }[];
+  const profiles = await loadPublicProfiles(ctx.supabaseAdmin, rows.map((row) => row.user_id));
+  return rows.flatMap((row) => {
     if (row.hidden === true) return [];
     return [{
-    id: row.id,
-    mealName: row.meal_name,
-    author: row.author,
-    role: row.role,
-    videoUri: row.video_url,
-    posterUri: row.poster_url || '',
-    durationSeconds: row.duration_seconds,
-    createdAt: row.created_at,
-    counts: { smile: 0, heart: 0, star: 0 },
-    reactionsByUser: {},
-  }];
+      id: row.id,
+      userId: row.user_id,
+      mealName: row.meal_name,
+      author: row.author,
+      authorImage: profiles.get(row.user_id)?.profile_image || '',
+      role: row.role,
+      videoUri: row.video_url,
+      posterUri: row.poster_url || '',
+      durationSeconds: row.duration_seconds,
+      createdAt: row.created_at,
+      counts: { smile: 0, heart: 0, star: 0 },
+      reactionsByUser: {},
+    }];
   });
 });
 
@@ -134,6 +140,7 @@ export const publishClipProcedure = protectedProcedure
     }
     return {
       id,
+      userId: ctx.userId,
       mealName: mealNameScan.value,
       author: profile.username || 'Cook',
       role,
@@ -187,6 +194,7 @@ export const publishClipLinkProcedure = protectedProcedure
     }
     return {
       id,
+      userId: ctx.userId,
       mealName,
       author: profile.username || 'Cook',
       role,
@@ -242,6 +250,7 @@ export const publishStoredClipProcedure = protectedProcedure
     }
     return {
       id,
+      userId: ctx.userId,
       mealName: mealNameScan.value,
       author: profile.username || 'Cook',
       role,

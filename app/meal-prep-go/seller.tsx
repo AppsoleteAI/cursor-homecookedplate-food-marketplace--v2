@@ -56,6 +56,7 @@ export default function MealPrepSellerScreen() {
       {listings.map((item) => (
         <PricedItemCard
           key={item.id}
+          listingId={item.id}
           image={item.image}
           title={titleCase(item.name)}
           meta={laneLabel(item.lane)}

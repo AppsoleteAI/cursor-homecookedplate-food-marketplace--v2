@@ -95,6 +95,7 @@ export default function SitSellerScreen() {
       {listings.map((item) => (
         <PricedItemCard
           key={item.id}
+          listingId={item.id}
           image={item.image}
           title={titleCase(item.name)}
           meta={ownerOpen ? 'On the list' : 'Hidden while the shop is closed'}

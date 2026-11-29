@@ -58,6 +58,7 @@ export default function CaterCompanyScreen() {
       {packages.map((item) => (
         <PricedItemCard
           key={item.id}
+          listingId={item.id}
           image={item.image}
           title={titleCase(item.name)}
           meta={`Minimum ${item.minimumHeadcount} · ${company.accepting ? 'Order' : 'Not accepting'}`}

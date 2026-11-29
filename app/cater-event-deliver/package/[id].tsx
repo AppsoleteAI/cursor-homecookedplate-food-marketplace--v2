@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { CharitableChip } from '@/components/CharitableChip';
 import { FoodImage } from '@/components/FoodImage';
 import { titleCase } from '@/lib/title-case';
 import { GlassPressable, glassSurface } from '@/components/glass-surface';
@@ -12,12 +13,14 @@ import { buyerFoodCharge } from '@/backend/lib/fees';
 import { CATER_MINIMUM_HEADCOUNT } from '@/lib/cater-event-license';
 import { useAuth } from '@/hooks/auth-context';
 import { useAreaOfferTotal } from '@/hooks/use-area-offer';
+import { useCharitableListing } from '@/hooks/use-charitable-listings';
 
 export default function CaterPackageScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const packageId = Array.isArray(id) ? id[0] : id;
   const { listings, accepting, license, addPackage } = useCaterEvent();
   const { user } = useAuth();
+  const charitable = useCharitableListing();
   const catalog = packageId ? getPackage(packageId) : undefined;
   const listing = listings.find((item) => item.id === packageId);
   const minimum = catalog?.minimumHeadcount ?? listing?.minimumHeadcount ?? CATER_MINIMUM_HEADCOUNT;
@@ -52,6 +55,7 @@ export default function CaterPackageScreen() {
     <CaterEventScreen title={name} subtitle={companyName} testID="cater-package">
       {catalog?.image || listing?.image ? <FoodImage source={{ uri: catalog?.image || listing?.image }} style={styles.hero} /> : null}
       <Text style={styles.price}>${(offer.lineTotal(packageId || '', pricePerPerson, people) / people).toFixed(2)} per person</Text>
+      {charitable(packageId) ? <CharitableChip /> : null}
       <Text style={[styles.status, open ? styles.open : styles.closed]}>{open ? 'Accepting this drop-off' : 'Not accepting orders'}</Text>
       <Text style={styles.body}>{summary}</Text>
       {company ? (

@@ -66,6 +66,7 @@ export default function FarmProfileScreen() {
       {products.map((product) => (
         <PricedItemCard
           key={product.id}
+          listingId={product.id}
           image={product.image}
           title={titleCase(product.name)}
           meta={trackLabel(product.track)}
